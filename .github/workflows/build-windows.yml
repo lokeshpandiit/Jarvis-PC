@@ -57,7 +57,7 @@ jobs:
           --add-data "vendor\models;models"
           --add-data "vendor\tesseract;tesseract"
           --add-data "vendor\THIRD_PARTY_LICENSES;THIRD_PARTY_LICENSES"
-          --add-data "vendor\THIRD_PARTY_ASSETS.txt;THIRD_PARTY_ASSETS.txt"
+          --add-data "vendor\THIRD_PARTY_ASSETS.txt;."
           main.py
 
       - name: Package source snapshot

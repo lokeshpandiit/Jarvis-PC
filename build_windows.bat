@@ -23,7 +23,7 @@ pyinstaller --noconfirm --clean --windowed --onefile --name "JARVIS-PRO" ^
   --add-data "vendor\models;models" ^
   --add-data "vendor\tesseract;tesseract" ^
   --add-data "vendor\THIRD_PARTY_LICENSES;THIRD_PARTY_LICENSES" ^
-  --add-data "vendor\THIRD_PARTY_ASSETS.txt;THIRD_PARTY_ASSETS.txt" main.py
+  --add-data "vendor\THIRD_PARTY_ASSETS.txt;." main.py
 if errorlevel 1 goto :error
 echo [5/5] Build complete. EXE: dist\JARVIS-PRO.exe
 pause
