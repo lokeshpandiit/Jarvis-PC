@@ -1,5 +1,6 @@
 import os
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -38,7 +39,7 @@ class VoiceProfileTests(unittest.TestCase):
             "JARVIS_SPEECH_LOCALE": "auto",
             "VOSK_MODEL_PATH_HI": "models/hindi",
             "VOSK_MODEL_PATH_EN": "models/english",
-        }, clear=True):
+        }, clear=True), patch("jarvis.voice.resolve_model_path", side_effect=Path):
             selected = VoiceEngine._selected_model_paths(VoiceEngine.__new__(VoiceEngine))
         self.assertEqual([language for language, _path in selected], ["hi-IN", "en-IN"])
         self.assertTrue(str(selected[0][1]).endswith("models/hindi"))
@@ -49,7 +50,7 @@ class VoiceProfileTests(unittest.TestCase):
             "JARVIS_SPEECH_LOCALE": "en-IN",
             "VOSK_MODEL_PATH_HI": "models/hindi",
             "VOSK_MODEL_PATH_EN": "models/english",
-        }, clear=True):
+        }, clear=True), patch("jarvis.voice.resolve_model_path", side_effect=Path):
             selected = VoiceEngine._selected_model_paths(VoiceEngine.__new__(VoiceEngine))
         self.assertEqual([language for language, _path in selected], ["en-IN"])
 
