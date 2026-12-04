@@ -266,7 +266,7 @@ class JarvisAssistant:
         default_roots = [Path.home() / "Documents", Path.home() / "Desktop", Path.home() / "Downloads"]
         search_paths = tk.StringVar(value=os.getenv("JARVIS_SEARCH_PATHS", ";".join(str(p) for p in default_roots)))
         tk.Label(frame, text="Approved folders (semicolon-separated). Searched only when you ask.", fg="#cbd5e1", bg="#0b1220").pack(anchor="w", pady=(8, 3))
-        search_row = tk.Frame(frame, bg="#0b1220)
+        search_row = tk.Frame(frame, bg="#0b1220")
         search_row.pack(fill="x")
         search_entry = tk.Entry(search_row, textvariable=search_paths, bg="#172337", fg="white", insertbackground="white", relief="flat")
         search_entry.pack(side="left", fill="x", expand=True, ipady=7)
