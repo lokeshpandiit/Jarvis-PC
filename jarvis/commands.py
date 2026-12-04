@@ -109,6 +109,37 @@ class CommandEngine:
 
     def run(self, text):
         q = text.lower().strip()
+        # Common Hindi/Hinglish phrases map to the same explicit commands.
+        aliases = {
+            "नोटपैड खोलो": "open notepad", "notepad kholo": "open notepad",
+            "कैलकुलेटर खोलो": "open calculator", "calculator kholo": "open calculator",
+            "पेंट खोलो": "open paint", "paint kholo": "open paint",
+            "फाइल एक्सप्लोरर खोलो": "open file explorer", "file explorer kholo": "open file explorer",
+            "दस्तावेज़ खोलो": "open documents", "डॉक्यूमेंट खोलो": "open documents",
+            "डाउनलोड खोलो": "open downloads", "डेस्कटॉप खोलो": "open desktop",
+            "व्हाट्सएप खोलो": "open whatsapp", "यूट्यूब खोलो": "open youtube",
+            "ऊपर स्क्रॉल करो": "scroll up", "नीचे स्क्रॉल करो": "scroll down",
+            "आवाज़ बढ़ाओ": "volume up", "आवाज बढ़ाओ": "volume up",
+            "आवाज़ कम करो": "volume down", "आवाज कम करो": "volume down",
+            "वीडियो चलाओ": "youtube play", "वीडियो रोक दो": "youtube pause",
+            "वीडियो फुलस्क्रीन करो": "youtube fullscreen", "फुल स्क्रीन करो": "youtube fullscreen",
+            "स्क्रीन पढ़ो": "read screen", "स्क्रीन का टेक्स्ट पढ़ो": "read screen",
+            "रुको": "stop", "रोक दो": "stop", "जार्विस रुको": "stop",
+        }
+        if q in aliases:
+            text = aliases[q]
+            q = text.casefold().strip()
+        else:
+            prefix_aliases = (
+                ("व्हाट्सएप संपर्क खोजो ", "Search WhatsApp contact "),
+                ("व्हाट्सएप संदेश तैयार करो ", "Prepare WhatsApp message to "),
+                ("व्हाट्सएप मैसेज तैयार करो ", "Prepare WhatsApp message to "),
+            )
+            for source_prefix, target_prefix in prefix_aliases:
+                if q.startswith(source_prefix):
+                    text = target_prefix + text[len(source_prefix):]
+                    q = text.casefold().strip()
+                    break
         self.last_result_private = False
 
         if q in {"stop", "stop jarvis", "cancel", "cancel action", "रुको", "रोक दो", "बंद करो", "जार्विस रुको"}:
@@ -209,6 +240,14 @@ class CommandEngine:
             if not self.whatsapp_draft:
                 return "No WhatsApp draft is prepared. Use 'Prepare WhatsApp message to Name: message' first."
             self._require_pyautogui()
+            detail = (f"Paste this WhatsApp draft into the currently focused field?\n"
+                      f"Contact label: {self.whatsapp_draft['contact']}\n"
+                      f"Message: {self.whatsapp_draft['message']}\n\n"
+                      "Confirm only after you have opened and checked the correct WhatsApp chat.")
+            if not self._confirm("Confirm WhatsApp draft paste", detail):
+                return "Cancelled. WhatsApp draft was not pasted."
+            if self.is_cancelled():
+                return "Stopped. WhatsApp draft was not pasted."
             try:
                 import pyperclip
                 pyperclip.copy(self.whatsapp_draft["message"])

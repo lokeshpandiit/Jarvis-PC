@@ -5,13 +5,13 @@ JARVIS PRO is a command-driven Windows desktop assistant. It is designed to act 
 ## Planned and implemented modules
 
 - Dark desktop interface with a replaceable robot avatar.
-- Typed commands and one-shot microphone input.
+- Typed commands and one-shot microphone input. Common PC, screen, media and WhatsApp commands accept Hindi/Hinglish as well as English phrases.
 - Open Windows applications, files, folders, and approved web pages.
 - On-demand local document search and reading, including common text formats, PDF, DOCX, and image OCR. Settings can add extra approved folders on other drives.
 - Image crop operations using pixel coordinates while preserving the original file.
 - Screen text extraction only when requested.
 - Keyboard/mouse controls and YouTube media shortcuts.
-- WhatsApp Web draft workflow with user confirmation before sending.
+- WhatsApp Web draft workflow with confirmation before pasting into the active chat and a separate confirmation before sending.
 - Cloud AI for general questions; it must not receive local file contents or personal identifiers.
 - Local Vosk speech recognition with Hindi, English, or Auto Hindi + English mode; Auto tries both installed local models.
 - Default speech output uses a JARVIS-inspired local system voice profile, preferring an installed British-English male voice and a calm speaking rate. It is an original system-voice configuration, not an imitation of a film actor. Optional cloned voice remains opt-in and requires explicit upload consent.
