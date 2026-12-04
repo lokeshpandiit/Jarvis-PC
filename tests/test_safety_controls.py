@@ -116,18 +116,18 @@ class SafetyControlTests(unittest.TestCase):
 
     def test_whatsapp_relationship_alias_must_be_configured_before_draft(self):
         engine = CommandEngine(lambda _message: None)
-        with patch("jarvis.commands.resolve_contact_alias", return_value=None), \\
-             patch("jarvis.commands.webbrowser.open") as open_web:
-            result = engine.run("Prepare WhatsApp message to my sister: I will call you")
+        with patch("jarvis.commands.resolve_contact_alias", return_value=None):
+            with patch("jarvis.commands.webbrowser.open") as open_web:
+                result = engine.run("Prepare WhatsApp message to my sister: I will call you")
         self.assertIn("No exact local WhatsApp alias", result)
         self.assertIsNone(engine.whatsapp_draft)
         open_web.assert_not_called()
 
     def test_whatsapp_alias_prepares_named_draft_without_selecting_or_sending(self):
         engine = CommandEngine(lambda _message: None)
-        with patch("jarvis.commands.resolve_contact_alias", return_value="Asha Sharma"), \\
-             patch("jarvis.commands.webbrowser.open") as open_web:
-            result = engine.run("Prepare WhatsApp message to my sister: I will call you")
+        with patch("jarvis.commands.resolve_contact_alias", return_value="Asha Sharma"):
+            with patch("jarvis.commands.webbrowser.open") as open_web:
+                result = engine.run("Prepare WhatsApp message to my sister: I will call you")
         self.assertIn("matched exactly", result)
         self.assertEqual(engine.whatsapp_draft, {"contact": "Asha Sharma", "message": "I will call you"})
         self.assertFalse(engine.whatsapp_typed)
