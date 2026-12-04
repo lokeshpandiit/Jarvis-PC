@@ -47,3 +47,12 @@ The latest source package passed Python compile checks and 19 unit tests in the 
 - A cloned voice requires an authorized voice sample and a separate explicit upload consent.
 - General cloud AI and optional cloned-voice synthesis require internet access and provider credentials.
 - WhatsApp sending should always be reviewed and confirmed by the user.
+
+
+## STOP and action safeguards
+
+JARVIS includes a visible STOP control. It cancels further steps in cancellable local file searches, stops speech playback where possible, asks the microphone worker to stop after its current capture call returns, and clears any staged WhatsApp draft. It cannot undo a click, message or other action that has already completed.
+
+Coordinate clicks, double-clicks, typing into the focused window and keyboard presses show a local confirmation dialog before execution. OCR-based text clicks and WhatsApp sends also require confirmation. PyAutoGUI's built-in top-left-corner failsafe is enabled.
+
+For safety, the normal Open file command will not launch EXE, BAT, CMD, PowerShell, Python, shortcut or other executable/script file types. Use named application commands for supported programs. These confirmations reduce accidental actions but do not prove an arbitrary screen target is safe.

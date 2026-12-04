@@ -13,79 +13,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  restore-test-build:
+  build-test-release:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
-      - name: Checkout repository
+      - name: Checkout repository source
         uses: actions/checkout@v4
-
-      - name: Restore complete source archive
-        shell: pwsh
-        run: |
-          $parts = @(Get-ChildItem "source_bundle/latest-*.b64" | Sort-Object Name)
-          if ($parts.Count -ne 11) {
-            throw "Expected 11 source segments, found $($parts.Count)."
-          }
-          $b64 = ($parts | ForEach-Object { (Get-Content -Raw -LiteralPath $_.FullName).Trim() }) -join ""
-          if ($b64.Length -ne 41632) {
-            throw "Source archive Base64 length mismatch: $($b64.Length)."
-          }
-          $bytes = [Convert]::FromBase64String($b64)
-          [IO.File]::WriteAllBytes("$PWD/JARVIS-PRO-Source-Latest.zip", $bytes)
-          $hash = (Get-FileHash "JARVIS-PRO-Source-Latest.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($hash -ne "4abf1a0668e3b11acce3fd7583f2ec64cda5331bddd7be04c6716c9cbacade8f") {
-            throw "Source ZIP checksum mismatch: $hash"
-          }
-          Expand-Archive -Path "JARVIS-PRO-Source-Latest.zip" -DestinationPath "JARVIS-PRO" -Force
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
 
-      - name: Install app dependencies
-        working-directory: JARVIS-PRO
+      - name: Install application and build dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
           python -m pip install pyinstaller
 
       - name: Compile Python source
-        working-directory: JARVIS-PRO
         run: python -m compileall -q .
 
       - name: Run unit and privacy tests
-        working-directory: JARVIS-PRO
         run: python -m unittest discover -s tests -v
 
-      - name: Sync the verified project source into repository root
-        shell: pwsh
-        run: |
-          $sourceRoot = Resolve-Path "JARVIS-PRO"
-          $exclude = @(".github", "README.md")
-          Get-ChildItem -LiteralPath $sourceRoot -Force | Where-Object { $_.Name -notin $exclude } | ForEach-Object {
-            $destination = Join-Path $PWD $_.Name
-            if (Test-Path -LiteralPath $destination) {
-              Remove-Item -LiteralPath $destination -Recurse -Force
-            }
-            Copy-Item -LiteralPath $_.FullName -Destination $destination -Recurse -Force
-          }
-          if (Test-Path "source_bundle/part01.b64") {
-            Remove-Item "source_bundle/part01.b64" -Force
-          }
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if (git diff --cached --quiet) {
-            Write-Host "Repository source is already synchronized."
-          } else {
-            git commit -m "Sync complete JARVIS PRO source files"
-            git push
-          }
-
       - name: Build single-file Windows executable
-        working-directory: JARVIS-PRO
         shell: cmd
         run: >-
           pyinstaller --noconfirm --clean --windowed --onefile
@@ -97,11 +51,16 @@ jobs:
           --add-data "assets;assets"
           main.py
 
+      - name: Package source snapshot
+        shell: pwsh
+        run: |
+          git archive --format=zip --output=JARVIS-PRO-Source-Latest.zip HEAD
+
       - name: Upload Windows EXE
         uses: actions/upload-artifact@v4
         with:
           name: JARVIS-PRO-Windows-EXE
-          path: JARVIS-PRO/dist/JARVIS-PRO.exe
+          path: dist/JARVIS-PRO.exe
           if-no-files-found: error
           retention-days: 30
 
@@ -122,7 +81,7 @@ jobs:
           make_latest: false
           overwrite_files: true
           files: |
-            JARVIS-PRO/dist/JARVIS-PRO.exe
+            dist/JARVIS-PRO.exe
             JARVIS-PRO-Source-Latest.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

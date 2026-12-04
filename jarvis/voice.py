@@ -131,6 +131,19 @@ class SpeechOutput:
                 self.log(f"Local speech output error: {type(exc).__name__}")
         threading.Thread(target=worker, daemon=True).start()
 
+    def stop(self):
+        """Stop local playback and active cloned-voice playback where possible."""
+        try:
+            if self.engine is not None:
+                self.engine.stop()
+        except Exception as exc:
+            self.log(f"Local speech stop issue: {type(exc).__name__}")
+        try:
+            if self.clone is not None:
+                self.clone.stop()
+        except Exception as exc:
+            self.log(f"Cloned speech stop issue: {type(exc).__name__}")
+
     def toggle(self):
         self.enabled = not self.enabled
         return self.enabled

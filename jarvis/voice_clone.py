@@ -13,6 +13,16 @@ class VoiceClone:
     def __init__(self, logger):
         self.log = logger
         self._play_lock = threading.Lock()
+        self._stop_event = threading.Event()
+
+    def stop(self):
+        self._stop_event.set()
+        try:
+            import pygame
+            if pygame.mixer.get_init():
+                pygame.mixer.music.stop()
+        except Exception:
+            pass
 
     @property
     def configured(self):
@@ -43,6 +53,7 @@ class VoiceClone:
         return voice_id
 
     def speak(self, text):
+        self._stop_event.clear()
         api_key = os.getenv("ELEVENLABS_API_KEY", "").strip()
         voice_id = os.getenv("ELEVENLABS_VOICE_ID", "").strip()
         if not api_key or not voice_id:
@@ -55,6 +66,8 @@ class VoiceClone:
         )
         if not response.ok:
             raise RuntimeError(f"Voice synthesis failed ({response.status_code}): {response.text[:400]}")
+        if self._stop_event.is_set():
+            return
         with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as tmp:
             tmp.write(response.content)
             audio_path = tmp.name
@@ -65,8 +78,10 @@ class VoiceClone:
                     pygame.mixer.init()
                 pygame.mixer.music.load(audio_path)
                 pygame.mixer.music.play()
-                while pygame.mixer.music.get_busy():
-                    threading.Event().wait(0.1)
+                while pygame.mixer.music.get_busy() and not self._stop_event.is_set():
+                    self._stop_event.wait(0.1)
+                if self._stop_event.is_set():
+                    pygame.mixer.music.stop()
                 pygame.mixer.music.unload()
         finally:
             try:

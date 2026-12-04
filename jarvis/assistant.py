@@ -34,6 +34,8 @@ class JarvisAssistant:
         self.speech = SpeechOutput(self.log)
         self.ai = CloudBrain(self.log)
         self.listening = False
+        self.action_running = False
+        self.cloud_cancelled = False
         self.voice_consent = False
 
         header = tk.Frame(root, bg="#101d30", padx=18, pady=15)
@@ -86,6 +88,10 @@ class JarvisAssistant:
                   command=self.toggle_speech, bg="#1e293b", fg="white",
                   relief="flat", padx=12, pady=10)
         self.speech_button.pack(side="left", padx=(8, 0))
+        self.stop_button = tk.Button(command_frame, text="■ STOP", command=self.stop_assistant,
+                  bg="#7f1d1d", fg="white", activebackground="#991b1b",
+                  relief="flat", padx=14, pady=10)
+        self.stop_button.pack(side="left", padx=(8, 0))
 
         actions = tk.Frame(root, bg="#0b1220", padx=18, pady=14)
         actions.pack(fill="x")
@@ -119,8 +125,32 @@ class JarvisAssistant:
         self.log("Sensitive actions (sending messages, deleting files, payments) require confirmation.")
 
     def confirm_action(self, message):
-        # Every OCR-based click requires a visible, explicit confirmation.
-        return messagebox.askyesno("Confirm JARVIS click", message, parent=self.root)
+        """Show confirmations on the Tk main thread, even for worker-thread commands."""
+        if threading.current_thread() is threading.main_thread():
+            return messagebox.askyesno("Confirm JARVIS action", message, parent=self.root)
+
+        completed = threading.Event()
+        decision = {"approved": False}
+
+        def show_dialog():
+            if self.engine.is_cancelled():
+                completed.set()
+                return
+            try:
+                decision["approved"] = messagebox.askyesno(
+                    "Confirm JARVIS action", message, parent=self.root
+                )
+            finally:
+                completed.set()
+
+        try:
+            self.root.after(0, show_dialog)
+        except Exception:
+            return False
+        while not completed.wait(0.1):
+            if self.engine.is_cancelled():
+                return False
+        return bool(decision["approved"])
 
     def log(self, message):
         import threading
@@ -140,21 +170,63 @@ class JarvisAssistant:
         text = self.command.get().strip()
         if not text:
             return
+        if text.casefold() in {"stop", "stop jarvis", "cancel", "cancel action", "रुको", "रोक दो", "बंद करो", "जार्विस रुको"}:
+            self.stop_assistant()
+            return
+        if self.action_running:
+            self.log("JARVIS is already carrying out your last command. Press STOP before starting another one.")
+            return
+
         self.log(f"You: {text}")
-        try:
-            result = self.engine.run(text)
-            if result.startswith("I don't have an action for that command yet."):
-                self.ask_cloud(text)
-                return
-            self.log("JARVIS: " + result)
-            if self.engine.last_result_private:
-                self.speech.speak_local(result)
-            else:
-                self.speech.speak(result)
-        except Exception as exc:
-            self.log(f"Error: {exc}")
+        self.engine.reset_cancel()
+        self.action_running = True
+        self.status.set("WORKING…")
+
+        def worker():
+            try:
+                result = self.engine.run(text)
+                private = self.engine.last_result_private
+                cancelled = self.engine.is_cancelled()
+                self.root.after(0, lambda: self._finish_command(text, result, private, cancelled))
+            except Exception as exc:
+                self.root.after(0, lambda e=exc: self._finish_command_error(e))
+
+        threading.Thread(target=worker, daemon=True, name="JarvisCommandWorker").start()
+
+    def _finish_command(self, original_text, result, is_private, cancelled):
+        self.action_running = False
+        if cancelled and "stopped" not in result.casefold():
+            result = "Stopped. No further steps will be started. An action already completed cannot be undone."
+        if result.startswith("I don't have an action for that command yet."):
+            self.status.set("READY")
+            self.ask_cloud(original_text)
+            return
+        self.log("JARVIS: " + result)
+        self.status.set("STOPPED" if cancelled else "READY")
+        if not cancelled and is_private:
+            self.speech.speak_local(result)
+        elif not cancelled:
+            self.speech.speak(result)
+
+    def _finish_command_error(self, error):
+        self.action_running = False
+        self.status.set("READY")
+        self.log(f"Error: {type(error).__name__}: {error}")
+
+    def stop_assistant(self):
+        """Emergency stop for cancellable local work, listening and speech playback."""
+        self.engine.cancel()
+        self.voice.stop()
+        self.speech.stop()
+        self.cloud_cancelled = True
+        self.listening = False
+        if hasattr(self, "mic_button"):
+            self.mic_button.config(text="🎙 LISTEN")
+        self.status.set("STOPPED")
+        self.log("STOP requested: cancellable local work and speech were stopped; any staged WhatsApp draft was cleared. Completed actions cannot be undone.")
 
     def ask_cloud(self, question):
+        self.cloud_cancelled = False
         if not self.ai.available:
             self.log("JARVIS: Cloud AI is not configured. Open Settings and add your OpenAI API key.")
             return
@@ -169,6 +241,10 @@ class JarvisAssistant:
         threading.Thread(target=worker, daemon=True).start()
 
     def _cloud_answer(self, answer):
+        if self.cloud_cancelled:
+            self.log("Cloud answer arrived after STOP and was discarded without speech.")
+            self.status.set("STOPPED")
+            return
         self.log("JARVIS: " + answer)
         self.status.set("READY")
         self.speech.speak(answer)

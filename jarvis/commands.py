@@ -1,4 +1,4 @@
-import os, re, subprocess, webbrowser, sys
+import os, re, subprocess, webbrowser, sys, threading
 from pathlib import Path
 
 try:
@@ -31,6 +31,12 @@ class CommandEngine:
     SEARCH_EXTENSIONS = {".txt", ".md", ".csv", ".log", ".pdf", ".docx", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"}
     MAX_FILE_MB = 40
     MAX_SCAN_FILES = 5000
+    BLOCKED_OPEN_SUFFIXES = {
+        ".exe", ".com", ".bat", ".cmd", ".ps1", ".psm1", ".vbs",
+        ".vbe", ".js", ".jse", ".wsf", ".wsh", ".scr", ".msi",
+        ".msp", ".reg", ".lnk", ".hta", ".cpl", ".pif", ".jar",
+        ".application", ".appref-ms", ".desktop", ".py", ".pyw", ".sh", ".bash", ".url",
+    }
 
     def __init__(self, logger, confirm_action=None):
         self.log = logger
@@ -38,6 +44,29 @@ class CommandEngine:
         self.whatsapp_draft = None
         self.whatsapp_typed = False
         self.last_result_private = False
+        self._cancel_event = threading.Event()
+        if pyautogui is not None:
+            # PyAutoGUI's top-left-corner emergency failsafe remains enabled.
+            pyautogui.FAILSAFE = True
+            pyautogui.PAUSE = 0.08
+
+    def reset_cancel(self):
+        """Prepare a fresh user-started command before dispatching it."""
+        self._cancel_event.clear()
+
+    def cancel(self):
+        """Stop cancellable local work and discard any staged WhatsApp message."""
+        self._cancel_event.set()
+        self.whatsapp_draft = None
+        self.whatsapp_typed = False
+
+    def is_cancelled(self):
+        return self._cancel_event.is_set()
+
+    def _confirm(self, title, detail):
+        if self.is_cancelled() or self.confirm_action is None:
+            return False
+        return bool(self.confirm_action(f"{title}\\n\\n{detail}"))
 
     @staticmethod
     def _local_search_roots():
@@ -66,6 +95,8 @@ class CommandEngine:
                 continue
             try:
                 for path in root.rglob("*"):
+                    if self.is_cancelled():
+                        return
                     if path.is_file() and path.suffix.lower() in self.SEARCH_EXTENSIONS:
                         yield path
                         scanned += 1
@@ -77,6 +108,12 @@ class CommandEngine:
     def run(self, text):
         q = text.lower().strip()
         self.last_result_private = False
+
+        if q in {"stop", "stop jarvis", "cancel", "cancel action", "रुको", "रोक दो", "बंद करो", "जार्विस रुको"}:
+            self.cancel()
+            return "Stopped cancellable work and cleared any staged WhatsApp draft. Actions already completed cannot be undone."
+        if self.is_cancelled():
+            return "Stopped. No new action was started."
 
         # Sensitive personal-record requests are ALWAYS handled locally and must
         # never fall through to the cloud knowledge model.
@@ -154,6 +191,8 @@ class CommandEngine:
             return (f"Draft prepared for {contact}. WhatsApp Web is opening. "
                     "Manually verify and open the correct chat, then say 'Type WhatsApp draft'. Nothing has been sent.")
         if q == "type whatsapp draft":
+            if self.is_cancelled():
+                return "Stopped. WhatsApp draft was not typed."
             if not self.whatsapp_draft:
                 return "No WhatsApp draft is prepared. Use 'Prepare WhatsApp message to Name: message' first."
             self._require_pyautogui()
@@ -167,6 +206,8 @@ class CommandEngine:
             return (f"Draft text pasted into the currently focused field for {self.whatsapp_draft['contact']}. "
                     "Check the chat and message carefully. It has NOT been sent.")
         if q == "send whatsapp message":
+            if self.is_cancelled():
+                return "Stopped. WhatsApp message was not sent."
             if not self.whatsapp_draft or not self.whatsapp_typed:
                 return "No typed WhatsApp draft is ready. Prepare it and type it into the verified chat first."
             if self.confirm_action is None:
@@ -176,6 +217,8 @@ class CommandEngine:
                       "Confirm only if the correct chat and message are visible.")
             if not self.confirm_action(detail):
                 return "Send cancelled. Message was not sent."
+            if self.is_cancelled():
+                return "Stopped. WhatsApp message was not sent."
             self._require_pyautogui()
             pyautogui.press("enter")
             self.whatsapp_draft = None
@@ -204,11 +247,19 @@ class CommandEngine:
         if q.startswith("click at "):
             self._require_pyautogui()
             coords = self._parse_coordinates(text[9:])
+            if not self._confirm("Confirm mouse click", f"Click once at screen position {coords[0]}, {coords[1]}?"):
+                return "Cancelled. Nothing was clicked."
+            if self.is_cancelled():
+                return "Stopped. Nothing was clicked."
             pyautogui.click(*coords)
             return f"Clicked at screen position {coords[0]}, {coords[1]}."
         if q.startswith("double click at "):
             self._require_pyautogui()
             coords = self._parse_coordinates(text[15:])
+            if not self._confirm("Confirm double-click", f"Double-click at screen position {coords[0]}, {coords[1]}?"):
+                return "Cancelled. Nothing was clicked."
+            if self.is_cancelled():
+                return "Stopped. Nothing was clicked."
             pyautogui.doubleClick(*coords)
             return f"Double-clicked at screen position {coords[0]}, {coords[1]}."
         if q.startswith("move mouse to "):
@@ -221,6 +272,11 @@ class CommandEngine:
             value = text[10:]
             if not value:
                 return "No text provided."
+            preview = value if len(value) <= 240 else value[:240] + "…"
+            if not self._confirm("Confirm typing", f"Type this text into the currently focused field?\\n\\n{preview}"):
+                return "Cancelled. No text was typed."
+            if self.is_cancelled():
+                return "Stopped. No text was typed."
             try:
                 import pyperclip
                 pyperclip.copy(value)
@@ -238,6 +294,10 @@ class CommandEngine:
                        "ctrl+s", "ctrl+f", "alt+tab"}
             if key not in allowed:
                 return "Allowed: Enter, Tab, Esc, Space, Backspace, Delete, Home, End, arrows, Ctrl+A/C/V/X/Z/S/F, Alt+Tab."
+            if not self._confirm("Confirm keyboard action", f"Press {key} in the currently focused window?"):
+                return "Cancelled. No key was pressed."
+            if self.is_cancelled():
+                return "Stopped. No key was pressed."
             if "+" in key:
                 pyautogui.hotkey(*key.split("+"))
             else:
@@ -320,6 +380,9 @@ class CommandEngine:
             path = Path(os.path.expandvars(os.path.expanduser(target)))
             if not path.exists() or not path.is_file():
                 return "I couldn't find that file. Please provide its full path."
+            if path.suffix.lower() in self.BLOCKED_OPEN_SUFFIXES:
+                return (f"For safety, Open file will not launch {path.suffix} executable/script files. "
+                        "Use a reviewed application command or open the file manually in Windows.")
             self._open_path(path)
             return f"Opened file: {path}"
 
@@ -570,10 +633,14 @@ class CommandEngine:
         found = []
         needle = name.casefold()
         for path in self._iter_local_files():
+            if self.is_cancelled():
+                return f"File-name search stopped. Checked {len(found)} matching file(s) before stop."
             if needle in path.name.casefold():
                 found.append(path)
                 if len(found) >= 30:
                     break
+        if self.is_cancelled():
+            return f"File-name search stopped. Checked {len(found)} matching file(s) before stop."
         if not found:
             return f"No file name containing '{name}' was found in Documents, Desktop or Downloads."
         return "Matching file names (local search):\n" + "\n".join(str(p) for p in found)
@@ -619,6 +686,8 @@ class CommandEngine:
         labels = {"aadhaar": "Aadhaar number", "pan": "PAN number", "dob": "Date of birth", "roll": "Roll number"}
         results, checked = [], 0
         for path in self._iter_local_files():
+            if self.is_cancelled():
+                return f"Local {labels[kind]} search stopped after checking {checked} file(s). No further files were opened."
             if len(results) >= 20:
                 break
             checked += 1
@@ -658,6 +727,8 @@ class CommandEngine:
                     if len(results) >= 20:
                         break
         heading = labels[kind]
+        if self.is_cancelled():
+            return f"Local {heading} search stopped after checking {checked} file(s). No further files were opened."
         if not results:
             return (f"No {heading} found in the supported local folders. Checked {checked} files. "
                     "This search stayed on this PC; no document or result was sent to the internet.")
@@ -682,6 +753,8 @@ class CommandEngine:
                 matches.append((path, excerpt))
                 if len(matches) >= 25:
                     break
+        if self.is_cancelled():
+            return f"Local document search stopped. Checked {checked} file(s) before stop; no further files were opened. Nothing was uploaded."
         lines = [f"Search complete. Checked {checked} files (limit {self.MAX_SCAN_FILES}) for: {term}"]
         if matches:
             lines.append(f"Found {len(matches)} match(es):")
