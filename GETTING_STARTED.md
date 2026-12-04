@@ -15,12 +15,15 @@ This is separate from the KHATA app repository.
 
 The latest preview release may also be available under the repository's **Releases** tab after its workflow has completed.
 
-## First-run setup
+## What is already built into the final EXE
 
-The final Windows EXE bundles the offline Vosk Hindi/English speech models, Tesseract OCR executable and English/Hindi traineddata. These components need no separate installation on the target PC.
+The release EXE is a self-contained Windows one-file build. It includes the Python runtime and application dependencies, offline Vosk Hindi and English speech models, Tesseract OCR, and English/Hindi OCR language data. **Do not download or install Vosk or Tesseract separately.** The app extracts its bundled read-only resources to a temporary runtime folder when it starts.
 
-- Install Hindi and English Vosk models locally and set their folder paths in JARVIS Settings. Select Auto to try both offline; one available model can still be used. Without a model, microphone transcription is unavailable; audio is not sent to an online speech recognizer.
-- The final EXE includes Tesseract OCR and English/Hindi language data for screen text, images and scanned PDFs. No separate OCR installation is needed.
+- Microphone recognition uses the bundled Hindi and English Vosk models in Auto mode. It works offline; microphone audio is not sent to an online speech recognizer.
+- Screen text, WhatsApp screen reading, image OCR and scanned-PDF OCR use the bundled Tesseract executable and eng/hin language data.
+- PyAudio and the Windows speech/audio Python dependencies are packaged into the EXE. A working Windows microphone, speaker and audio driver are still required.
+- JARVIS local speech uses the Windows SAPI voice system through the bundled speech engine. The actual installed Windows voice is managed by Windows, not redistributed inside the EXE. If the preferred British-English male voice is not installed on the PC, JARVIS selects the best available local voice.
+- The optional OpenAI API key and optional ElevenLabs voice-clone credentials are user secrets; they are entered in Settings on that PC and are deliberately not baked into the EXE.
 - Add an OpenAI API key in the local Settings screen only when you want general cloud answers. Never commit API keys or `.env` to GitHub.
 - JARVIS-style local speech is the default and prefers an installed British-English male Windows voice. Use Test JARVIS Voice in Settings. ElevenLabs is optional: select Custom Clone explicitly; a sample is uploaded only after consent and only for your own voice or with the speaker's permission.
 

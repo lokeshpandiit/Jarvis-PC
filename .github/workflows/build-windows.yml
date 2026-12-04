@@ -52,7 +52,9 @@ jobs:
           --collect-all pyttsx3 --collect-all speech_recognition
           --collect-all pytesseract --collect-all PIL --collect-all fitz
           --collect-all vosk --collect-all openai
-          --hidden-import pyttsx3.drivers.sapi5 --hidden-import vosk
+          --collect-all pyaudio --collect-all comtypes
+          --hidden-import pyttsx3.drivers.sapi5 --hidden-import comtypes.client
+          --hidden-import pyaudio --hidden-import vosk
           --add-data "assets;assets"
           --add-data "vendor\models;models"
           --add-data "vendor\tesseract;tesseract"
