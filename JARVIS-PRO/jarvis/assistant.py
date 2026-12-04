@@ -1,0 +1,306 @@
+import tkinter as tk
+from tkinter import ttk, messagebox
+from datetime import datetime
+from pathlib import Path
+from .commands import CommandEngine
+from .voice import VoiceEngine, SpeechOutput
+from .cloud_ai import CloudBrain
+from .app_paths import env_file, resource_path, user_data_dir
+import os, threading
+
+
+def load_local_env():
+    """Load simple KEY=VALUE settings from the project .env without extra tooling."""
+    env_path = env_file()
+    if env_path.exists():
+        for line in env_path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+class JarvisAssistant:
+    def __init__(self, root):
+        load_local_env()
+        self.root = root
+        self.root.title("JARVIS PRO — Desktop Assistant")
+        self.root.geometry("760x650")
+        self.root.minsize(620, 540)
+        self.root.configure(bg="#0b1220")
+        self.engine = CommandEngine(self.log, self.confirm_action)
+        self.voice = VoiceEngine(self.on_voice_text, self.log, self.on_voice_finished)
+        self.speech = SpeechOutput(self.log)
+        self.ai = CloudBrain(self.log)
+        self.listening = False
+        self.voice_consent = False
+
+        header = tk.Frame(root, bg="#101d30", padx=18, pady=15)
+        header.pack(fill="x")
+        tk.Label(header, text="JARVIS PRO", fg="#7dd3fc", bg="#101d30",
+                 font=("Segoe UI", 20, "bold")).pack(side="left")
+        tk.Button(header, text="⚙ SETTINGS", command=self.open_settings, bg="#1e293b", fg="white", relief="flat", padx=12, pady=7).pack(side="right", padx=(8, 0))
+        tk.Label(header, text="CLOUD AI • LOCAL PRIVATE FILES", fg="#a8b8cc",
+                 bg="#101d30", font=("Segoe UI", 9)).pack(side="right", pady=8)
+
+        center = tk.Frame(root, bg="#0b1220", pady=18)
+        center.pack(fill="x")
+        self.robot_image = None
+        avatar_path = resource_path("assets/robot.png")
+        if avatar_path.exists():
+            try:
+                from PIL import Image, ImageTk
+                avatar = Image.open(avatar_path).convert("RGBA")
+                avatar.thumbnail((150, 150))
+                self.robot_image = ImageTk.PhotoImage(avatar)
+                self.robot = tk.Label(center, image=self.robot_image, bg="#0b1220")
+            except Exception:
+                self.robot = tk.Label(center, text="◉", fg="#67e8f9", bg="#0b1220",
+                                      font=("Segoe UI", 62, "bold"))
+        else:
+            self.robot = tk.Label(center, text="◉", fg="#67e8f9", bg="#0b1220",
+                                  font=("Segoe UI", 62, "bold"))
+        self.robot.pack()
+        tk.Label(center, text="Ready when you are.", fg="#dbeafe", bg="#0b1220",
+                 font=("Segoe UI", 13)).pack()
+        self.status = tk.StringVar(value="READY")
+        tk.Label(center, textvariable=self.status, fg="#34d399", bg="#0b1220",
+                 font=("Segoe UI", 9, "bold")).pack(pady=5)
+
+        command_frame = tk.Frame(root, bg="#0b1220", padx=18)
+        command_frame.pack(fill="x")
+        self.command = tk.StringVar()
+        entry = tk.Entry(command_frame, textvariable=self.command, font=("Segoe UI", 12),
+                         bg="#172337", fg="white", insertbackground="white",
+                         relief="flat")
+        entry.pack(side="left", fill="x", expand=True, ipady=12, padx=(0, 8))
+        entry.bind("<Return>", lambda _e: self.run_command())
+        tk.Button(command_frame, text="RUN", command=self.run_command,
+                  bg="#0e7490", fg="white", relief="flat", padx=18, pady=10).pack(side="left")
+        self.mic_button = tk.Button(command_frame, text="🎙 LISTEN",
+                  command=self.toggle_voice, bg="#1e293b", fg="white",
+                  relief="flat", padx=14, pady=10)
+        self.mic_button.pack(side="left", padx=(8, 0))
+        self.speech_button = tk.Button(command_frame, text="🔊 VOICE ON",
+                  command=self.toggle_speech, bg="#1e293b", fg="white",
+                  relief="flat", padx=12, pady=10)
+        self.speech_button.pack(side="left", padx=(8, 0))
+
+        actions = tk.Frame(root, bg="#0b1220", padx=18, pady=14)
+        actions.pack(fill="x")
+        tk.Label(actions, text="TRY COMMANDS", fg="#93c5fd", bg="#0b1220",
+                 font=("Segoe UI", 9, "bold")).pack(anchor="w")
+        examples = [
+            "Open Notepad", "Open Calculator", "Open File Explorer", "Open YouTube", "Scroll down",
+            "Scroll up", "Volume up", "Volume down",
+            "Video 10 seconds forward", "Video 10 seconds back",
+            "YouTube fullscreen", "Read screen",
+            "Click at 500, 300", "Click text Sign in",
+            "Open WhatsApp", "Search WhatsApp contact Sister",
+            "Prepare WhatsApp message to Sister: I will call you later",
+            "Type WhatsApp draft", "Search my documents for my name"
+        ]
+        for cmd in examples:
+            tk.Button(actions, text=cmd, command=lambda c=cmd: self.execute(c),
+                      bg="#172337", fg="#dbeafe", activebackground="#24415f",
+                      activeforeground="white", relief="flat", padx=10, pady=6
+                      ).pack(side="left", padx=(0, 6), pady=6)
+
+        tk.Label(root, text="ACTIVITY", fg="#93c5fd", bg="#0b1220",
+                 font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=18)
+        self.output = tk.Text(root, height=11, bg="#08101c", fg="#cbd5e1",
+                              insertbackground="white", relief="flat",
+                              font=("Consolas", 10), padx=12, pady=10)
+        self.output.pack(fill="both", expand=True, padx=18, pady=(6, 18))
+        self.log("JARVIS PRO started. Commands run only when you ask.")
+        self.log("Cloud AI: " + ("connected" if self.ai.available else "not configured — open Settings"))
+        self.log("Speech: " + ("custom cloned voice ready" if self.speech.clone and self.speech.clone.configured else "local voice fallback until clone is configured"))
+        self.log("Sensitive actions (sending messages, deleting files, payments) require confirmation.")
+
+    def confirm_action(self, message):
+        # Every OCR-based click requires a visible, explicit confirmation.
+        return messagebox.askyesno("Confirm JARVIS click", message, parent=self.root)
+
+    def log(self, message):
+        import threading
+        if threading.current_thread() is not threading.main_thread():
+            self.root.after(0, lambda m=message: self.log(m))
+            return
+        stamp = datetime.now().strftime("%H:%M:%S")
+        if hasattr(self, "output"):
+            self.output.insert("end", f"[{stamp}] {message}\n")
+            self.output.see("end")
+
+    def execute(self, text):
+        self.command.set(text)
+        self.run_command()
+
+    def run_command(self):
+        text = self.command.get().strip()
+        if not text:
+            return
+        self.log(f"You: {text}")
+        try:
+            result = self.engine.run(text)
+            if result.startswith("I don't have an action for that command yet."):
+                self.ask_cloud(text)
+                return
+            self.log("JARVIS: " + result)
+            if self.engine.last_result_private:
+                self.speech.speak_local(result)
+            else:
+                self.speech.speak(result)
+        except Exception as exc:
+            self.log(f"Error: {exc}")
+
+    def ask_cloud(self, question):
+        if not self.ai.available:
+            self.log("JARVIS: Cloud AI is not configured. Open Settings and add your OpenAI API key.")
+            return
+        self.status.set("THINKING…")
+        self.log("JARVIS: Thinking (cloud AI). No local files are attached.")
+        def worker():
+            try:
+                answer = self.ai.ask(question)
+                self.root.after(0, lambda a=answer: self._cloud_answer(a))
+            except Exception as exc:
+                self.root.after(0, lambda e=exc: self._cloud_error(e))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _cloud_answer(self, answer):
+        self.log("JARVIS: " + answer)
+        self.status.set("READY")
+        self.speech.speak(answer)
+
+    def _cloud_error(self, error):
+        self.log(f"Cloud AI error: {error}")
+        self.status.set("READY")
+
+    def open_settings(self):
+        from tkinter import filedialog
+        win = tk.Toplevel(self.root)
+        win.title("JARVIS PRO Settings")
+        win.configure(bg="#0b1220")
+        win.geometry("590x610")
+        win.transient(self.root)
+        frame = tk.Frame(win, bg="#0b1220", padx=20, pady=18)
+        frame.pack(fill="both", expand=True)
+        tk.Label(frame, text="CLOUD AI BRAIN", fg="#7dd3fc", bg="#0b1220", font=("Segoe UI", 12, "bold")).pack(anchor="w")
+        tk.Label(frame, text="OpenAI API key (stored locally in .env)", fg="#cbd5e1", bg="#0b1220").pack(anchor="w", pady=(10, 3))
+        openai_key = tk.Entry(frame, show="•", bg="#172337", fg="white", insertbackground="white", relief="flat")
+        openai_key.pack(fill="x", ipady=7)
+        openai_key.insert(0, os.getenv("OPENAI_API_KEY", ""))
+        tk.Label(frame, text="Model", fg="#cbd5e1", bg="#0b1220").pack(anchor="w", pady=(8, 3))
+        model = tk.Entry(frame, bg="#172337", fg="white", insertbackground="white", relief="flat")
+        model.pack(fill="x", ipady=7)
+        model.insert(0, os.getenv("OPENAI_MODEL", "gpt-6.1-sol"))
+        tk.Label(frame, text="VOICE CLONE — ElevenLabs", fg="#7dd3fc", bg="#0b1220", font=("Segoe UI", 12, "bold")).pack(anchor="w", pady=(16, 0))
+        tk.Label(frame, text="ElevenLabs API key (stored locally in .env)", fg="#cbd5e1", bg="#0b1220").pack(anchor="w", pady=(8, 3))
+        eleven_key = tk.Entry(frame, show="•", bg="#172337", fg="white", insertbackground="white", relief="flat")
+        eleven_key.pack(fill="x", ipady=7)
+        eleven_key.insert(0, os.getenv("ELEVENLABS_API_KEY", ""))
+        tk.Label(frame, text="Speech recognition locale", fg="#cbd5e1", bg="#0b1220").pack(anchor="w", pady=(8, 3))
+        locale = tk.StringVar(value=os.getenv("JARVIS_SPEECH_LOCALE", "hi-IN"))
+        ttk.Combobox(frame, textvariable=locale, values=["hi-IN", "en-IN"], state="readonly").pack(fill="x")
+        tk.Label(frame, text="Offline Vosk model folders (keep these on this PC)", fg="#7dd3fc", bg="#0b1220", font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(14, 4))
+        hi_model = tk.Entry(frame, bg="#172337", fg="white", insertbackground="white", relief="flat")
+        hi_model.pack(fill="x", ipady=6)
+        hi_model.insert(0, os.getenv("VOSK_MODEL_PATH_HI", os.getenv("VOSK_MODEL_PATH", "models/vosk-model-small-hi-0.22")))
+        tk.Label(frame, text="Hindi model path", fg="#cbd5e1", bg="#0b1220").pack(anchor="w")
+        en_model = tk.Entry(frame, bg="#172337", fg="white", insertbackground="white", relief="flat")
+        en_model.pack(fill="x", ipady=6, pady=(4, 0))
+        en_model.insert(0, os.getenv("VOSK_MODEL_PATH_EN", "models/vosk-model-small-en-us-0.15"))
+        tk.Label(frame, text="English model path", fg="#cbd5e1", bg="#0b1220").pack(anchor="w")
+        status = tk.Label(frame, text=("Cloned voice ID saved" if os.getenv("ELEVENLABS_VOICE_ID") else "No cloned voice uploaded yet"), fg="#94a3b8", bg="#0b1220")
+        status.pack(anchor="w", pady=(8, 0))
+
+        def write_env(extra=None):
+            values = {
+                "OPENAI_API_KEY": openai_key.get().strip(),
+                "OPENAI_MODEL": model.get().strip() or "gpt-6.1-sol",
+                "ELEVENLABS_API_KEY": eleven_key.get().strip(),
+                "JARVIS_SPEECH_LOCALE": locale.get(),
+                "VOSK_MODEL_PATH_HI": hi_model.get().strip(),
+                "VOSK_MODEL_PATH_EN": en_model.get().strip(),
+            }
+            if extra:
+                values.update(extra)
+            env_path = env_file()
+            existing = {}
+            if env_path.exists():
+                for line in env_path.read_text(encoding="utf-8").splitlines():
+                    if "=" in line and not line.lstrip().startswith("#"):
+                        k, v = line.split("=", 1)
+                        existing[k.strip()] = v.strip()
+            existing.update(values)
+            env_path.write_text("# Local JARVIS settings. This file is excluded from Git.\n" + "".join(f"{k}={v}\n" for k, v in existing.items()), encoding="utf-8")
+            for key, value in values.items():
+                os.environ[key] = value
+            self.ai.reload()
+            self.log("Settings saved locally. API keys were not sent to GitHub.")
+
+        def save_settings():
+            write_env()
+            messagebox.showinfo("Settings saved", "Cloud AI settings saved locally. Restart JARVIS if a dependency was just installed.", parent=win)
+
+        def upload_voice():
+            sample = filedialog.askopenfilename(parent=win, title="Choose a voice sample", filetypes=[("Audio files", "*.wav *.mp3 *.m4a *.ogg *.flac"), ("All files", "*.*")])
+            if not sample:
+                return
+            if not eleven_key.get().strip():
+                messagebox.showwarning("API key required", "Enter your ElevenLabs API key and click Save first.", parent=win)
+                return
+            if not messagebox.askyesno("Voice upload consent", "This will upload the selected audio to ElevenLabs to create a voice clone. Continue only if this is your voice or you have explicit permission from the speaker. Continue?", parent=win):
+                return
+            write_env()
+            status.config(text="Uploading sample and creating voice clone…")
+            def worker():
+                try:
+                    from .voice_clone import VoiceClone
+                    voice_id = VoiceClone(self.log).create_clone(sample, "JARVIS PRO Custom Voice")
+                    self.root.after(0, lambda vid=voice_id: finish_clone(vid))
+                except Exception as exc:
+                    self.root.after(0, lambda e=exc: status.config(text=f"Voice clone failed: {e}"))
+            def finish_clone(voice_id):
+                write_env({"ELEVENLABS_VOICE_ID": voice_id})
+                status.config(text="Custom cloned voice is ready.")
+                self.log("Custom voice clone created and saved. JARVIS will use it for spoken replies.")
+                messagebox.showinfo("Voice ready", "Voice clone created successfully. JARVIS will now speak using this voice.", parent=win)
+            threading.Thread(target=worker, daemon=True).start()
+
+        buttons = tk.Frame(frame, bg="#0b1220")
+        buttons.pack(fill="x", pady=(14, 0))
+        tk.Button(buttons, text="SAVE SETTINGS", command=save_settings, bg="#0e7490", fg="white", relief="flat", padx=14, pady=8).pack(side="left")
+        tk.Button(buttons, text="UPLOAD VOICE & CLONE", command=upload_voice, bg="#334155", fg="white", relief="flat", padx=14, pady=8).pack(side="left", padx=8)
+
+    def toggle_speech(self):
+        enabled = self.speech.toggle()
+        self.speech_button.config(text="🔊 VOICE ON" if enabled else "🔇 VOICE OFF")
+
+    def toggle_voice(self):
+        if self.listening:
+            self.voice.stop()
+            self.listening = False
+            self.mic_button.config(text="🎙 LISTEN")
+            self.status.set("READY")
+        else:
+            if not self.voice.available:
+                messagebox.showinfo("Voice setup", "Install requirements and check your microphone. See README.")
+                return
+            self.listening = True
+            self.mic_button.config(text="STOP LISTENING")
+            self.status.set("LISTENING")
+            self.voice.listen_once()
+
+    def on_voice_finished(self):
+        self.root.after(0, lambda: self.status.set("READY"))
+        self.root.after(0, lambda: self.mic_button.config(text="🎙 LISTEN"))
+        self.listening = False
+
+    def on_voice_text(self, text):
+        self.root.after(0, lambda: self.command.set(text))
+        self.root.after(0, self.run_command)
+        self.root.after(0, lambda: self.status.set("READY"))
+        self.root.after(0, lambda: self.mic_button.config(text="🎙 LISTEN"))
+        self.listening = False

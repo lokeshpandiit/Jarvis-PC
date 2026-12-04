@@ -1,0 +1,1 @@
+Place your preferred robot avatar here as robot.png. The app loads it automatically.

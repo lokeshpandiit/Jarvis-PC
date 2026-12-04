@@ -1,0 +1,14 @@
+pyautogui>=0.9.54
+SpeechRecognition>=3.10.0
+PyAudio>=0.2.14
+Pillow>=10.0.0
+pypdf>=4.0.0
+python-docx>=1.1.0
+pyttsx3>=2.90
+pytesseract>=0.3.10
+pyperclip>=1.9.0
+PyMuPDF>=1.24.0
+openai>=1.68.0
+requests>=2.31.0
+pygame>=2.5.0
+vosk>=0.3.45
