@@ -12,3 +12,5 @@ models/
 *.m4a
 *.log
 screenshots/
+
+vendor/
