@@ -37,7 +37,28 @@ def env_file() -> Path:
 
 
 def resolve_model_path(value: str) -> Path:
+    """Prefer a bundled model inside the EXE; allow an explicit external override."""
     path = Path(os.path.expandvars(os.path.expanduser(value)))
-    if not path.is_absolute():
-        path = user_data_dir() / path
-    return path
+    if path.is_absolute():
+        return path
+    bundled = resource_path(str(path).replace("\\", "/"))
+    if bundled.exists():
+        return bundled
+    return user_data_dir() / path
+
+
+def configure_bundled_tesseract(pytesseract_module=None) -> Path | None:
+    """Point pytesseract at the bundled Windows binary and traineddata when packaged."""
+    if pytesseract_module is None:
+        try:
+            import pytesseract as pytesseract_module
+        except Exception:
+            return None
+    executable = resource_path("tesseract/tesseract.exe")
+    tessdata = resource_path("tesseract/tessdata")
+    if not executable.is_file():
+        return None
+    pytesseract_module.pytesseract.tesseract_cmd = str(executable)
+    if tessdata.is_dir():
+        os.environ["TESSDATA_PREFIX"] = str(tessdata)
+    return executable

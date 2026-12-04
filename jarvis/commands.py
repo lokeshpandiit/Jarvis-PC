@@ -2,6 +2,7 @@ import os, re, subprocess, webbrowser, sys, threading
 from pathlib import Path
 
 from .contact_aliases import resolve_contact_alias
+from .app_paths import configure_bundled_tesseract
 
 try:
     import pyautogui
@@ -27,6 +28,12 @@ try:
 except Exception:
     Image = None
     pytesseract = None
+
+if pytesseract is not None:
+    try:
+        configure_bundled_tesseract(pytesseract)
+    except Exception:
+        pass
 
 
 class CommandEngine:
@@ -471,11 +478,17 @@ class CommandEngine:
         except ValueError:
             raise ValueError("Use valid screen coordinates, for example: Click at 500, 300.")
 
+    @staticmethod
+    def _ocr_language():
+        return os.getenv("JARVIS_OCR_LANG", "eng+hin").strip() or "eng"
+
     def _ocr_screen_data(self):
         if Image is None or pytesseract is None:
-            raise RuntimeError("Install Pillow, pytesseract and the Tesseract OCR Windows application.")
+            raise RuntimeError("OCR components are unavailable in this build.")
         screenshot = pyautogui.screenshot()
-        return pytesseract.image_to_data(screenshot, output_type=pytesseract.Output.DICT)
+        return pytesseract.image_to_data(
+            screenshot, lang=self._ocr_language(), output_type=pytesseract.Output.DICT
+        )
 
     def _find_ocr_box(self, data, phrase):
         wanted = re.sub(r"\s+", " ", phrase).strip().casefold().split()
@@ -577,7 +590,7 @@ class CommandEngine:
             return "Screen text reading needs Pillow, pytesseract and the Tesseract OCR Windows app. Install them, then try again."
         try:
             screenshot = pyautogui.screenshot()
-            text = pytesseract.image_to_string(screenshot)
+            text = pytesseract.image_to_string(screenshot, lang=self._ocr_language())
             text = text.strip()
             if not text:
                 return "I captured the screen, but OCR could not read any text."
@@ -656,7 +669,7 @@ class CommandEngine:
                                     matrix=fitz.Matrix(1.5, 1.5), alpha=False
                                 )
                                 with Image.open(BytesIO(pix.tobytes("png"))) as page_image:
-                                    page_text[page_index] = pytesseract.image_to_string(page_image).strip()
+                                    page_text[page_index] = pytesseract.image_to_string(page_image, lang=self._ocr_language()).strip()
                         finally:
                             pdf.close()
                 return "\n".join(page_text), None
@@ -674,7 +687,7 @@ class CommandEngine:
                     return None, "OCR package missing; install Pillow and pytesseract"
                 # Tesseract OCR executable must also be installed on Windows.
                 with Image.open(path) as image:
-                    return pytesseract.image_to_string(image), None
+                    return pytesseract.image_to_string(image, lang=self._ocr_language()), None
         except Exception as exc:
             return None, f"could not read ({type(exc).__name__})"
         return None, None
