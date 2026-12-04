@@ -121,7 +121,7 @@ class JarvisAssistant:
         self.output.pack(fill="both", expand=True, padx=18, pady=(6, 18))
         self.log("JARVIS PRO started. Commands run only when you ask.")
         self.log("Cloud AI: " + ("connected" if self.ai.available else "not configured — open Settings"))
-        self.log("Speech: " + ("custom cloned voice ready" if self.speech.clone and self.speech.clone.configured else "local voice fallback until clone is configured"))
+        self.log("Speech profile: " + ("custom clone selected" if self.speech.voice_mode == "custom_clone" else "JARVIS-style local voice (default)"))
         self.log("Sensitive actions (sending messages, deleting files, payments) require confirmation.")
 
     def confirm_action(self, message):
@@ -258,7 +258,7 @@ class JarvisAssistant:
         win = tk.Toplevel(self.root)
         win.title("JARVIS PRO Settings")
         win.configure(bg="#0b1220")
-        win.geometry("610x690")
+        win.geometry("650x780")
         win.transient(self.root)
         frame = tk.Frame(win, bg="#0b1220", padx=20, pady=18)
         frame.pack(fill="both", expand=True)
@@ -297,9 +297,15 @@ class JarvisAssistant:
         eleven_key = tk.Entry(frame, show="•", bg="#172337", fg="white", insertbackground="white", relief="flat")
         eleven_key.pack(fill="x", ipady=7)
         eleven_key.insert(0, os.getenv("ELEVENLABS_API_KEY", ""))
+        tk.Label(frame, text="Voice output (default: JARVIS-style local voice)", fg="#cbd5e1", bg="#0b1220").pack(anchor="w", pady=(8, 3))
+        voice_mode = tk.StringVar(value=("custom_clone" if os.getenv("JARVIS_VOICE_MODE", "local_jarvis").strip().casefold() == "custom_clone" else "local_jarvis"))
+        ttk.Combobox(frame, textvariable=voice_mode, values=["local_jarvis", "custom_clone"], state="readonly").pack(fill="x")
+        tk.Label(frame, text="local_jarvis is offline and default. custom_clone sends ordinary reply text to ElevenLabs; private document results always stay local.", fg="#94a3b8", bg="#0b1220", wraplength=570, justify="left").pack(anchor="w", pady=(3, 6))
+        tk.Button(frame, text="TEST JARVIS VOICE", command=lambda: self.speech.speak("Hello. I am JARVIS. Your desktop assistant is ready."), bg="#1e293b", fg="white", relief="flat", padx=10, pady=6).pack(anchor="w")
         tk.Label(frame, text="Speech recognition locale", fg="#cbd5e1", bg="#0b1220").pack(anchor="w", pady=(8, 3))
-        locale = tk.StringVar(value=os.getenv("JARVIS_SPEECH_LOCALE", "hi-IN"))
-        ttk.Combobox(frame, textvariable=locale, values=["hi-IN", "en-IN"], state="readonly").pack(fill="x")
+        locale = tk.StringVar(value=os.getenv("JARVIS_SPEECH_LOCALE", "auto"))
+        ttk.Combobox(frame, textvariable=locale, values=["hi-IN", "en-IN", "auto"], state="readonly").pack(fill="x")
+        tk.Label(frame, text="Auto tries both local Hindi and English Vosk models; install both for best results.", fg="#94a3b8", bg="#0b1220", wraplength=570, justify="left").pack(anchor="w", pady=(3, 0))
         tk.Label(frame, text="Offline Vosk model folders (keep these on this PC)", fg="#7dd3fc", bg="#0b1220", font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(14, 4))
         hi_model = tk.Entry(frame, bg="#172337", fg="white", insertbackground="white", relief="flat")
         hi_model.pack(fill="x", ipady=6)
@@ -318,6 +324,7 @@ class JarvisAssistant:
                 "OPENAI_API_KEY": openai_key.get().strip(),
                 "OPENAI_MODEL": model.get().strip() or "gpt-6.1-sol",
                 "ELEVENLABS_API_KEY": eleven_key.get().strip(),
+                "JARVIS_VOICE_MODE": voice_mode.get(),
                 "JARVIS_SPEECH_LOCALE": locale.get(),
                 "VOSK_MODEL_PATH_HI": hi_model.get().strip(),
                 "VOSK_MODEL_PATH_EN": en_model.get().strip(),
@@ -336,6 +343,7 @@ class JarvisAssistant:
             for key, value in values.items():
                 os.environ[key] = value
             self.ai.reload()
+            self.speech.reload_settings()
             self.log("Settings saved locally. API keys were not sent to GitHub.")
 
         def save_settings():
@@ -421,8 +429,8 @@ class JarvisAssistant:
             def finish_clone(voice_id):
                 write_env({"ELEVENLABS_VOICE_ID": voice_id})
                 status.config(text="Custom cloned voice is ready.")
-                self.log("Custom voice clone created and saved. JARVIS will use it for spoken replies.")
-                messagebox.showinfo("Voice ready", "Voice clone created successfully. JARVIS will now speak using this voice.", parent=win)
+                self.log("Custom voice clone created and saved. It remains optional; choose custom_clone in Voice output to use it.")
+                messagebox.showinfo("Voice ready", "Custom voice clone created. JARVIS local voice remains the default. Select custom_clone in Voice output and save settings to use the uploaded voice.", parent=win)
             threading.Thread(target=worker, daemon=True).start()
 
         buttons = tk.Frame(frame, bg="#0b1220")

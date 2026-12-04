@@ -17,15 +17,15 @@ The latest preview release may also be available under the repository's **Releas
 
 ## First-run setup
 
-- Install a Hindi and/or English Vosk model locally and set its folder path in JARVIS Settings. Without a model, microphone transcription is unavailable; audio is not sent to an online speech recognizer.
+- Install Hindi and English Vosk models locally and set their folder paths in JARVIS Settings. Select Auto to try both offline; one available model can still be used. Without a model, microphone transcription is unavailable; audio is not sent to an online speech recognizer.
 - Install the Tesseract OCR Windows application locally if you need scanned-image or scanned-PDF OCR.
 - Add an OpenAI API key in the local Settings screen only when you want general cloud answers. Never commit API keys or `.env` to GitHub.
-- Configure ElevenLabs only for optional cloned-voice playback. A selected voice sample is uploaded only after an explicit consent dialog and only when it is your voice or you have permission.
+- JARVIS-style local speech is the default and prefers an installed British-English male Windows voice. Use Test JARVIS Voice in Settings. ElevenLabs is optional: select Custom Clone explicitly; a sample is uploaded only after consent and only for your own voice or with the speaker's permission.
 
 ## Privacy and action safety
 
 - Personal documents are searched locally only after your explicit command. Settings can add approved folders, including other drives. Document contents, OCR text and extracted personal identifiers are not intended to be sent to Cloud AI.
-- General knowledge questions may use the OpenAI API. Normal non-private cloned-voice synthesis may send the answer text to ElevenLabs. Private document answers use local speech output.
+- General knowledge questions may use the OpenAI API. Ordinary reply text goes to ElevenLabs only when Custom Clone is selected. Private document answers always use local speech output.
 - Screen coordinate clicks, double-clicks, typing into the focused app and keyboard presses require a confirmation dialog. OCR text-target clicks and WhatsApp sends also require confirmation.
 - Optional WhatsApp aliases such as `my sister = Asha Sharma` can be stored locally in Settings. Matching is exact only; you still manually verify the chat before typing, and a separate confirmation is required to send.
 - The visible STOP control interrupts cancellable local file searches, stops speech playback where possible, asks microphone capture to stop once the current capture call returns, and clears an unsent WhatsApp draft. It cannot undo an action already completed.
