@@ -258,11 +258,32 @@ class JarvisAssistant:
         win = tk.Toplevel(self.root)
         win.title("JARVIS PRO Settings")
         win.configure(bg="#0b1220")
-        win.geometry("590x610")
+        win.geometry("610x690")
         win.transient(self.root)
         frame = tk.Frame(win, bg="#0b1220", padx=20, pady=18)
         frame.pack(fill="both", expand=True)
-        tk.Label(frame, text="CLOUD AI BRAIN", fg="#7dd3fc", bg="#0b1220", font=("Segoe UI", 12, "bold")).pack(anchor="w")
+        tk.Label(frame, text="LOCAL DOCUMENT SEARCH", fg="#7dd3fc", bg="#0b1220", font=("Segoe UI", 12, "bold")).pack(anchor="w")
+        default_roots = [Path.home() / "Documents", Path.home() / "Desktop", Path.home() / "Downloads"]
+        search_paths = tk.StringVar(value=os.getenv("JARVIS_SEARCH_PATHS", ";".join(str(p) for p in default_roots)))
+        tk.Label(frame, text="Approved folders (semicolon-separated). Searched only when you ask.", fg="#cbd5e1", bg="#0b1220").pack(anchor="w", pady=(8, 3))
+        search_row = tk.Frame(frame, bg="#0b1220)
+        search_row.pack(fill="x")
+        search_entry = tk.Entry(search_row, textvariable=search_paths, bg="#172337", fg="white", insertbackground="white", relief="flat")
+        search_entry.pack(side="left", fill="x", expand=True, ipady=7)
+
+        def add_search_folder():
+            folder = filedialog.askdirectory(parent=win, title="Choose a local folder for on-demand document search")
+            if not folder:
+                return
+            chosen = [item.strip().strip('"') for item in search_paths.get().split(";") if item.strip()]
+            resolved = {str(Path(item).expanduser().resolve(strict=False)).casefold() for item in chosen}
+            candidate = str(Path(folder).resolve(strict=False))
+            if candidate.casefold() not in resolved:
+                chosen.append(candidate)
+            search_paths.set(";".join(chosen))
+
+        tk.Button(search_row, text="ADD FOLDER", command=add_search_folder, bg="#1e293b", fg="white", relief="flat", padx=9, pady=7).pack(side="left", padx=(8, 0))
+        tk.Label(frame, text="CLOUD AI BRAIN", fg="#7dd3fc", bg="#0b1220", font=("Segoe UI", 12, "bold")).pack(anchor="w", pady=(16, 0))
         tk.Label(frame, text="OpenAI API key (stored locally in .env)", fg="#cbd5e1", bg="#0b1220").pack(anchor="w", pady=(10, 3))
         openai_key = tk.Entry(frame, show="•", bg="#172337", fg="white", insertbackground="white", relief="flat")
         openai_key.pack(fill="x", ipady=7)
@@ -293,6 +314,7 @@ class JarvisAssistant:
 
         def write_env(extra=None):
             values = {
+                "JARVIS_SEARCH_PATHS": search_paths.get().strip(),
                 "OPENAI_API_KEY": openai_key.get().strip(),
                 "OPENAI_MODEL": model.get().strip() or "gpt-6.1-sol",
                 "ELEVENLABS_API_KEY": eleven_key.get().strip(),

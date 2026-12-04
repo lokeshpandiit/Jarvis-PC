@@ -24,7 +24,7 @@ The latest preview release may also be available under the repository's **Releas
 
 ## Privacy and action safety
 
-- Personal documents are searched locally only after your explicit command. Document contents, OCR text and extracted personal identifiers are not intended to be sent to Cloud AI.
+- Personal documents are searched locally only after your explicit command. Settings can add approved folders, including other drives. Document contents, OCR text and extracted personal identifiers are not intended to be sent to Cloud AI.
 - General knowledge questions may use the OpenAI API. Normal non-private cloned-voice synthesis may send the answer text to ElevenLabs. Private document answers use local speech output.
 - Screen coordinate clicks, double-clicks, typing into the focused app and keyboard presses require a confirmation dialog. OCR text-target clicks and WhatsApp sends also require confirmation.
 - The visible STOP control interrupts cancellable local file searches, stops speech playback where possible, asks microphone capture to stop once the current capture call returns, and clears an unsent WhatsApp draft. It cannot undo an action already completed.

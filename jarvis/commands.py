@@ -66,7 +66,7 @@ class CommandEngine:
     def _confirm(self, title, detail):
         if self.is_cancelled() or self.confirm_action is None:
             return False
-        return bool(self.confirm_action(f"{title}\\n\\n{detail}"))
+        return bool(self.confirm_action(f"{title}\n\n{detail}"))
 
     @staticmethod
     def _local_search_roots():
@@ -273,7 +273,7 @@ class CommandEngine:
             if not value:
                 return "No text provided."
             preview = value if len(value) <= 240 else value[:240] + "…"
-            if not self._confirm("Confirm typing", f"Type this text into the currently focused field?\\n\\n{preview}"):
+            if not self._confirm("Confirm typing", f"Type this text into the currently focused field?\n\n{preview}"):
                 return "Cancelled. No text was typed."
             if self.is_cancelled():
                 return "Stopped. No text was typed."

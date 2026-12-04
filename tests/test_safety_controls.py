@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -91,6 +92,17 @@ class SafetyControlTests(unittest.TestCase):
         self.assertIsNone(engine.whatsapp_draft)
         self.assertFalse(engine.whatsapp_typed)
         self.assertIn("Stopped", engine.run("Open Notepad"))
+
+    def test_configured_local_search_roots_are_used_and_deduplicated(self):
+        with tempfile.TemporaryDirectory() as folder:
+            first = Path(folder) / "docs"
+            second = Path(folder) / "scans"
+            first.mkdir()
+            second.mkdir()
+            configured = f"{first};{second};{first}"
+            with patch.dict(os.environ, {"JARVIS_SEARCH_PATHS": configured}):
+                roots = CommandEngine._local_search_roots()
+        self.assertEqual(roots, [first, second])
 
     def test_cancelled_file_name_search_stops_before_walking(self):
         engine = CommandEngine(lambda _message: None)

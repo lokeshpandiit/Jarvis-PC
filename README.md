@@ -7,7 +7,7 @@ JARVIS PRO is a command-driven Windows desktop assistant. It is designed to act 
 - Dark desktop interface with a replaceable robot avatar.
 - Typed commands and one-shot microphone input.
 - Open Windows applications, files, folders, and approved web pages.
-- On-demand local document search and reading, including common text formats, PDF, DOCX, and image OCR.
+- On-demand local document search and reading, including common text formats, PDF, DOCX, and image OCR. Settings can add extra approved folders on other drives.
 - Image crop operations using pixel coordinates while preserving the original file.
 - Screen text extraction only when requested.
 - Keyboard/mouse controls and YouTube media shortcuts.
