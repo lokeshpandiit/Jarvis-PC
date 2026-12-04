@@ -340,7 +340,65 @@ class JarvisAssistant:
 
         def save_settings():
             write_env()
-            messagebox.showinfo("Settings saved", "Cloud AI settings saved locally. Restart JARVIS if a dependency was just installed.", parent=win)
+            messagebox.showinfo("Settings saved", "Cloud AI and local folder settings saved on this PC.", parent=win)
+
+        def manage_contact_aliases():
+            from .contact_aliases import load_contact_aliases, save_contact_aliases
+
+            dialog = tk.Toplevel(win)
+            dialog.title("Local WhatsApp Contact Aliases")
+            dialog.configure(bg="#0b1220")
+            dialog.geometry("540x430")
+            dialog.transient(win)
+            dialog.grab_set()
+            tk.Label(
+                dialog,
+                text="ONE ALIAS PER LINE: alias = exact WhatsApp contact name",
+                fg="#7dd3fc", bg="#0b1220", font=("Segoe UI", 10, "bold"),
+            ).pack(anchor="w", padx=16, pady=(16, 6))
+            tk.Label(
+                dialog,
+                text="Example: my sister = Asha Sharma\\nJARVIS uses exact alias matches only. It will still ask you to find and verify the chat.",
+                fg="#cbd5e1", bg="#0b1220", justify="left",
+            ).pack(anchor="w", padx=16, pady=(0, 8))
+            editor = tk.Text(
+                dialog, height=12, bg="#172337", fg="white", insertbackground="white",
+                relief="flat", wrap="word", font=("Consolas", 10),
+            )
+            editor.pack(fill="both", expand=True, padx=16, pady=4)
+            current = load_contact_aliases()
+            if current:
+                editor.insert("1.0", "\\n".join(f"{alias} = {name}" for alias, name in sorted(current.items())))
+
+            def save_aliases():
+                entries = {}
+                for line_number, line in enumerate(editor.get("1.0", "end-1c").splitlines(), start=1):
+                    stripped = line.strip()
+                    if not stripped or stripped.startswith("#"):
+                        continue
+                    if "=" not in stripped:
+                        messagebox.showwarning("Alias format", f"Line {line_number} must use: alias = exact contact name", parent=dialog)
+                        return
+                    alias, exact_name = stripped.split("=", 1)
+                    alias, exact_name = alias.strip(), exact_name.strip()
+                    key = " ".join(alias.casefold().split())
+                    if not key or not exact_name or key in entries:
+                        messagebox.showwarning("Alias format", f"Line {line_number} is blank or duplicates an alias.", parent=dialog)
+                        return
+                    entries[key] = exact_name
+                try:
+                    saved_path = save_contact_aliases(entries)
+                except (OSError, ValueError) as exc:
+                    messagebox.showerror("Could not save aliases", str(exc), parent=dialog)
+                    return
+                self.log(f"Saved {len(entries)} WhatsApp contact alias(es) locally. No contacts were uploaded.")
+                messagebox.showinfo("Aliases saved", f"Saved locally on this PC:\\n{saved_path}\\n\\nNo contact list or alias data was uploaded.", parent=dialog)
+                dialog.destroy()
+
+            controls = tk.Frame(dialog, bg="#0b1220")
+            controls.pack(fill="x", padx=16, pady=12)
+            tk.Button(controls, text="SAVE ALIASES", command=save_aliases, bg="#0e7490", fg="white", relief="flat", padx=14, pady=8).pack(side="left")
+            tk.Button(controls, text="CANCEL", command=dialog.destroy, bg="#334155", fg="white", relief="flat", padx=14, pady=8).pack(side="left", padx=8)
 
         def upload_voice():
             sample = filedialog.askopenfilename(parent=win, title="Choose a voice sample", filetypes=[("Audio files", "*.wav *.mp3 *.m4a *.ogg *.flac"), ("All files", "*.*")])
@@ -371,6 +429,7 @@ class JarvisAssistant:
         buttons.pack(fill="x", pady=(14, 0))
         tk.Button(buttons, text="SAVE SETTINGS", command=save_settings, bg="#0e7490", fg="white", relief="flat", padx=14, pady=8).pack(side="left")
         tk.Button(buttons, text="UPLOAD VOICE & CLONE", command=upload_voice, bg="#334155", fg="white", relief="flat", padx=14, pady=8).pack(side="left", padx=8)
+        tk.Button(buttons, text="CONTACT ALIASES", command=manage_contact_aliases, bg="#475569", fg="white", relief="flat", padx=12, pady=8).pack(side="left")
 
     def toggle_speech(self):
         enabled = self.speech.toggle()

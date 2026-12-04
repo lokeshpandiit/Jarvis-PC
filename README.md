@@ -56,3 +56,8 @@ JARVIS includes a visible STOP control. It cancels further steps in cancellable 
 Coordinate clicks, double-clicks, typing into the focused window and keyboard presses show a local confirmation dialog before execution. OCR-based text clicks and WhatsApp sends also require confirmation. PyAutoGUI's built-in top-left-corner failsafe is enabled.
 
 For safety, the normal Open file command will not launch EXE, BAT, CMD, PowerShell, Python, shortcut or other executable/script file types. Use named application commands for supported programs. These confirmations reduce accidental actions but do not prove an arbitrary screen target is safe.
+
+
+## Local WhatsApp contact aliases
+
+You can define exact local aliases such as `my sister = Asha Sharma` in Settings → Contact Aliases. The mapping is stored as JSON under the per-user JARVIS data folder (on Windows, `%APPDATA%\\JARVIS-PRO\\whatsapp_contact_aliases.json`). JARVIS performs exact alias matching only; it does not read or upload your address book, guess a person, or automatically select a chat. It still opens WhatsApp Web for you to search and manually verify the right conversation, and sending requires a separate confirmation.

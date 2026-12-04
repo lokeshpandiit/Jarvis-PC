@@ -27,6 +27,7 @@ The latest preview release may also be available under the repository's **Releas
 - Personal documents are searched locally only after your explicit command. Settings can add approved folders, including other drives. Document contents, OCR text and extracted personal identifiers are not intended to be sent to Cloud AI.
 - General knowledge questions may use the OpenAI API. Normal non-private cloned-voice synthesis may send the answer text to ElevenLabs. Private document answers use local speech output.
 - Screen coordinate clicks, double-clicks, typing into the focused app and keyboard presses require a confirmation dialog. OCR text-target clicks and WhatsApp sends also require confirmation.
+- Optional WhatsApp aliases such as `my sister = Asha Sharma` can be stored locally in Settings. Matching is exact only; you still manually verify the chat before typing, and a separate confirmation is required to send.
 - The visible STOP control interrupts cancellable local file searches, stops speech playback where possible, asks microphone capture to stop once the current capture call returns, and clears an unsent WhatsApp draft. It cannot undo an action already completed.
 - Open file refuses executable, script and shortcut file types, including EXE, BAT, CMD, PowerShell, Python and LNK.
 

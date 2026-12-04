@@ -1,6 +1,8 @@
 import os, re, subprocess, webbrowser, sys, threading
 from pathlib import Path
 
+from .contact_aliases import resolve_contact_alias
+
 try:
     import pyautogui
 except Exception:
@@ -181,15 +183,26 @@ class CommandEngine:
             payload = text[len("prepare whatsapp message to "):]
             if ":" not in payload:
                 return "Use: Prepare WhatsApp message to Contact Name: your message"
-            contact, message = payload.split(":", 1)
-            contact, message = contact.strip(), message.strip()
-            if not contact or not message:
+            requested_contact, message = payload.split(":", 1)
+            requested_contact, message = requested_contact.strip(), message.strip()
+            if not requested_contact or not message:
                 return "Both contact name and message are required."
+            contact = resolve_contact_alias(requested_contact)
+            alias_used = contact is not None
+            if not alias_used:
+                relationship_starts = ("my ", "mera ", "meri ", "mere ", "मेरा ", "मेरी ", "मेरे ")
+                if requested_contact.casefold().startswith(relationship_starts):
+                    return (f"No exact local WhatsApp alias is saved for '{requested_contact}'. "
+                            "Open Settings → Manage WhatsApp Aliases and map it to the exact contact name. "
+                            "No contact was searched or selected.")
+                contact = requested_contact
             self.whatsapp_draft = {"contact": contact, "message": message}
             self.whatsapp_typed = False
             webbrowser.open("https://web.whatsapp.com")
-            return (f"Draft prepared for {contact}. WhatsApp Web is opening. "
-                    "Manually verify and open the correct chat, then say 'Type WhatsApp draft'. Nothing has been sent.")
+            alias_note = (f" Local alias '{requested_contact}' matched exactly to '{contact}'."
+                          if alias_used else "")
+            return (f"Draft prepared for {contact}.{alias_note} WhatsApp Web is opening. "
+                    "Manually search and verify the correct chat, then say 'Type WhatsApp draft'. Nothing has been sent.")
         if q == "type whatsapp draft":
             if self.is_cancelled():
                 return "Stopped. WhatsApp draft was not typed."

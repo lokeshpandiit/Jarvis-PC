@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from jarvis.commands import CommandEngine
+from jarvis.contact_aliases import load_contact_aliases, resolve_contact_alias, save_contact_aliases
 
 
 class FakePyAutoGUI:
@@ -103,6 +104,34 @@ class SafetyControlTests(unittest.TestCase):
             with patch.dict(os.environ, {"JARVIS_SEARCH_PATHS": configured}):
                 roots = CommandEngine._local_search_roots()
         self.assertEqual(roots, [first, second])
+
+    def test_contact_aliases_are_saved_locally_and_match_exactly(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with patch("jarvis.contact_aliases.user_data_dir", return_value=Path(folder)):
+                save_contact_aliases({"My Sister": "Asha Sharma", "मेरा भाई": "Rohit Sharma"})
+                self.assertEqual(resolve_contact_alias("my   sister"), "Asha Sharma")
+                self.assertEqual(resolve_contact_alias("मेरा भाई"), "Rohit Sharma")
+                self.assertIsNone(resolve_contact_alias("my cousin"))
+                self.assertEqual(len(load_contact_aliases()), 2)
+
+    def test_whatsapp_relationship_alias_must_be_configured_before_draft(self):
+        engine = CommandEngine(lambda _message: None)
+        with patch("jarvis.commands.resolve_contact_alias", return_value=None), \\
+             patch("jarvis.commands.webbrowser.open") as open_web:
+            result = engine.run("Prepare WhatsApp message to my sister: I will call you")
+        self.assertIn("No exact local WhatsApp alias", result)
+        self.assertIsNone(engine.whatsapp_draft)
+        open_web.assert_not_called()
+
+    def test_whatsapp_alias_prepares_named_draft_without_selecting_or_sending(self):
+        engine = CommandEngine(lambda _message: None)
+        with patch("jarvis.commands.resolve_contact_alias", return_value="Asha Sharma"), \\
+             patch("jarvis.commands.webbrowser.open") as open_web:
+            result = engine.run("Prepare WhatsApp message to my sister: I will call you")
+        self.assertIn("matched exactly", result)
+        self.assertEqual(engine.whatsapp_draft, {"contact": "Asha Sharma", "message": "I will call you"})
+        self.assertFalse(engine.whatsapp_typed)
+        open_web.assert_called_once_with("https://web.whatsapp.com")
 
     def test_cancelled_file_name_search_stops_before_walking(self):
         engine = CommandEngine(lambda _message: None)
