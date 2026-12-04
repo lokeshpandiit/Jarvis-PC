@@ -258,10 +258,39 @@ class JarvisAssistant:
         win = tk.Toplevel(self.root)
         win.title("JARVIS PRO Settings")
         win.configure(bg="#0b1220")
-        win.geometry("650x780")
+        win.geometry("650x680")
+        win.minsize(540, 460)
         win.transient(self.root)
-        frame = tk.Frame(win, bg="#0b1220", padx=20, pady=18)
-        frame.pack(fill="both", expand=True)
+
+        # Keep every setting reachable on compact laptop displays.
+        canvas = tk.Canvas(win, bg="#0b1220", highlightthickness=0)
+        scrollbar = ttk.Scrollbar(win, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+        frame = tk.Frame(canvas, bg="#0b1220", padx=20, pady=18)
+        frame_window = canvas.create_window((0, 0), window=frame, anchor="nw")
+
+        def update_scroll_region(_event=None):
+            canvas.configure(scrollregion=canvas.bbox("all"))
+
+        def resize_settings_content(event):
+            canvas.itemconfigure(frame_window, width=event.width)
+
+        def scroll_settings(event):
+            if getattr(event, "num", None) == 4:
+                canvas.yview_scroll(-3, "units")
+            elif getattr(event, "num", None) == 5:
+                canvas.yview_scroll(3, "units")
+            elif getattr(event, "delta", 0):
+                canvas.yview_scroll(int(-event.delta / 120) or (-1 if event.delta > 0 else 1), "units")
+            return "break"
+
+        frame.bind("<Configure>", update_scroll_region)
+        canvas.bind("<Configure>", resize_settings_content)
+        win.bind("<MouseWheel>", scroll_settings)
+        win.bind("<Button-4>", scroll_settings)
+        win.bind("<Button-5>", scroll_settings)
         tk.Label(frame, text="LOCAL DOCUMENT SEARCH", fg="#7dd3fc", bg="#0b1220", font=("Segoe UI", 12, "bold")).pack(anchor="w")
         default_roots = [Path.home() / "Documents", Path.home() / "Desktop", Path.home() / "Downloads"]
         search_paths = tk.StringVar(value=os.getenv("JARVIS_SEARCH_PATHS", ";".join(str(p) for p in default_roots)))
