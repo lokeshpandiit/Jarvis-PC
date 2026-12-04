@@ -19,7 +19,11 @@ pyinstaller --noconfirm --clean --windowed --onefile --name "JARVIS-PRO" ^
   --collect-all pyttsx3 --collect-all speech_recognition --collect-all pytesseract ^
   --collect-all PIL --collect-all fitz --collect-all vosk --collect-all openai ^
   --hidden-import pyttsx3.drivers.sapi5 --hidden-import vosk ^
-  --add-data "assets;assets" --add-data "vendor;vendor" main.py
+  --add-data "assets;assets" ^
+  --add-data "vendor\models;models" ^
+  --add-data "vendor\tesseract;tesseract" ^
+  --add-data "vendor\THIRD_PARTY_LICENSES;THIRD_PARTY_LICENSES" ^
+  --add-data "vendor\THIRD_PARTY_ASSETS.txt;THIRD_PARTY_ASSETS.txt" main.py
 if errorlevel 1 goto :error
 echo [5/5] Build complete. EXE: dist\JARVIS-PRO.exe
 pause
