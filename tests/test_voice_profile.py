@@ -42,8 +42,8 @@ class VoiceProfileTests(unittest.TestCase):
         }, clear=True), patch("jarvis.voice.resolve_model_path", side_effect=Path):
             selected = VoiceEngine._selected_model_paths(VoiceEngine.__new__(VoiceEngine))
         self.assertEqual([language for language, _path in selected], ["hi-IN", "en-IN"])
-        self.assertTrue(str(selected[0][1]).endswith("models/hindi"))
-        self.assertTrue(str(selected[1][1]).endswith("models/english"))
+        self.assertEqual(selected[0][1].parts[-2:], ("models", "hindi"))
+        self.assertEqual(selected[1][1].parts[-2:], ("models", "english"))
 
     def test_selected_language_uses_only_one_offline_model(self):
         with patch.dict(os.environ, {
