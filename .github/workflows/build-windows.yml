@@ -1,0 +1,89 @@
+name: JARVIS PRO — Build Windows EXE
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "source_bundle/**"
+      - ".github/workflows/build-windows.yml"
+      - "README.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  restore-test-build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Restore complete source archive
+        shell: pwsh
+        run: |
+          $parts = @(Get-ChildItem "source_bundle/latest-*.b64" | Sort-Object Name)
+          if ($parts.Count -ne 11) {
+            throw "Expected 11 source segments, found $($parts.Count)."
+          }
+          $b64 = ($parts | ForEach-Object { (Get-Content -Raw -LiteralPath $_.FullName).Trim() }) -join ""
+          if ($b64.Length -ne 41632) {
+            throw "Source archive Base64 length mismatch: $($b64.Length)."
+          }
+          $bytes = [Convert]::FromBase64String($b64)
+          [IO.File]::WriteAllBytes("$PWD/JARVIS-PRO-Source-Latest.zip", $bytes)
+          $hash = (Get-FileHash "JARVIS-PRO-Source-Latest.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne "4abf1a0668e3b11acce3fd7583f2ec64cda5331bddd7be04c6716c9cbacade8f") {
+            throw "Source ZIP checksum mismatch: $hash"
+          }
+          Expand-Archive -Path "JARVIS-PRO-Source-Latest.zip" -DestinationPath "JARVIS-PRO" -Force
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install app dependencies
+        working-directory: JARVIS-PRO
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install pyinstaller
+
+      - name: Compile Python source
+        working-directory: JARVIS-PRO
+        run: python -m compileall -q .
+
+      - name: Run unit and privacy tests
+        working-directory: JARVIS-PRO
+        run: python -m unittest discover -s tests -v
+
+      - name: Build single-file Windows executable
+        working-directory: JARVIS-PRO
+        shell: cmd
+        run: >-
+          pyinstaller --noconfirm --clean --windowed --onefile
+          --name JARVIS-PRO
+          --collect-all pyttsx3 --collect-all speech_recognition
+          --collect-all pytesseract --collect-all PIL --collect-all fitz
+          --collect-all vosk --collect-all openai
+          --hidden-import pyttsx3.drivers.sapi5 --hidden-import vosk
+          --add-data "assets;assets"
+          main.py
+
+      - name: Upload Windows EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: JARVIS-PRO-Windows-EXE
+          path: JARVIS-PRO/dist/JARVIS-PRO.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload complete source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: JARVIS-PRO-Source
+          path: JARVIS-PRO-Source-Latest.zip
+          if-no-files-found: error
+          retention-days: 30
