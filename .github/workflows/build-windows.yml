@@ -112,3 +112,17 @@ jobs:
           path: JARVIS-PRO-Source-Latest.zip
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish persistent preview release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-windows-build
+          name: JARVIS PRO — Latest Windows Preview
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          files: |
+            JARVIS-PRO/dist/JARVIS-PRO.exe
+            JARVIS-PRO-Source-Latest.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
