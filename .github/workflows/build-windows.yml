@@ -15,7 +15,7 @@ concurrency:
 jobs:
   build-test-release:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - name: Checkout repository source
         uses: actions/checkout@v4
@@ -36,6 +36,11 @@ jobs:
       - name: Compile Python source
         run: python -m compileall -q .
 
+      - name: Bundle offline Hindi/English speech and OCR runtimes
+        shell: pwsh
+        run: |
+          ./scripts/prepare_windows_bundle.ps1
+
       - name: Run unit and privacy tests
         run: python -m unittest discover -s tests -v
 
@@ -49,6 +54,7 @@ jobs:
           --collect-all vosk --collect-all openai
           --hidden-import pyttsx3.drivers.sapi5 --hidden-import vosk
           --add-data "assets;assets"
+          --add-data "vendor;vendor"
           main.py
 
       - name: Package source snapshot
