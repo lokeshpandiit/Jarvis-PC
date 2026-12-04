@@ -17,8 +17,10 @@ The latest preview release may also be available under the repository's **Releas
 
 ## First-run setup
 
+The final Windows EXE bundles the offline Vosk Hindi/English speech models, Tesseract OCR executable and English/Hindi traineddata. These components need no separate installation on the target PC.
+
 - Install Hindi and English Vosk models locally and set their folder paths in JARVIS Settings. Select Auto to try both offline; one available model can still be used. Without a model, microphone transcription is unavailable; audio is not sent to an online speech recognizer.
-- Install the Tesseract OCR Windows application locally if you need scanned-image or scanned-PDF OCR.
+- The final EXE includes Tesseract OCR and English/Hindi language data for screen text, images and scanned PDFs. No separate OCR installation is needed.
 - Add an OpenAI API key in the local Settings screen only when you want general cloud answers. Never commit API keys or `.env` to GitHub.
 - JARVIS-style local speech is the default and prefers an installed British-English male Windows voice. Use Test JARVIS Voice in Settings. ElevenLabs is optional: select Custom Clone explicitly; a sample is uploaded only after consent and only for your own voice or with the speaker's permission.
 
