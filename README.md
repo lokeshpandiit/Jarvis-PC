@@ -1,31 +1,49 @@
 # JARVIS PRO — Windows Desktop Assistant
 
-Command-driven Windows desktop assistant. It performs actions only after explicit typed or spoken commands; no background monitoring or autonomous operation.
+JARVIS PRO is a command-driven Windows desktop assistant. It is designed to act only after an explicit typed or spoken instruction. It does not intentionally perform background monitoring or autonomous PC actions.
 
-## Features
-- Dark desktop UI with replaceable robot avatar.
-- Typed commands, one-shot voice input and optional spoken replies.
-- Open Windows apps, files and folders.
-- On-demand local document search/read: TXT, MD, CSV, LOG, PDF, DOCX and common image formats.
-- OCR for images, screen text on request and scanned PDF pages.
-- Image cropping by pixel coordinates without overwriting the original.
-- Mouse/keyboard control and YouTube media shortcuts.
-- Staged WhatsApp Web message draft with confirmation before sending.
-- Unit tests and Windows GitHub Actions workflow.
+## Planned and implemented modules
 
-## Setup
-1. Install Python 3.11 (64-bit).
-2. Extract source and run `build_windows.bat`.
-3. The script installs dependencies and creates `dist/JARVIS-PRO.exe`.
+- Dark desktop interface with a replaceable robot avatar.
+- Typed commands and one-shot microphone input.
+- Open Windows applications, files, folders, and approved web pages.
+- On-demand local document search and reading, including common text formats, PDF, DOCX, and image OCR.
+- Image crop operations using pixel coordinates while preserving the original file.
+- Screen text extraction only when requested.
+- Keyboard/mouse controls and YouTube media shortcuts.
+- WhatsApp Web draft workflow with user confirmation before sending.
+- Cloud AI for general questions; it must not receive local file contents or personal identifiers.
+- Local Vosk speech recognition (Hindi and English model paths are configurable).
+- Local speech output for private document results. Optional cloned voice is a separate provider feature and requires the user's explicit consent for sample upload.
 
-Install Tesseract OCR separately for image/scanned-PDF OCR.
+## Privacy model
 
-## Privacy and safety
-- No background file scans, screen capture or autonomous actions.
-- Local file search/OCR runs only after explicit commands.
-- No document upload feature is implemented.
-- Voice recognition uses Google's speech recognition service when Listen is pressed; audio is sent to that service. Typed commands avoid this.
-- WhatsApp recipient selection and verification remain manual; sending requires explicit confirmation.
+- Personal documents are searched on the PC only after an explicit command.
+- Aadhaar, PAN, date-of-birth, roll-number, and personal-profile lookups are routed to local search before the Cloud AI path.
+- Private document/screen results use local speech output and must not be sent to the optional voice-cloning provider.
+- Microphone recognition is designed to use Vosk locally. No cloud speech-recognition fallback is intended.
+- General knowledge questions may be sent to the configured OpenAI API when the user asks them.
+- JARVIS does not upload documents or extracted personal data as part of local search.
+- If documents live in folders independently synchronized by OneDrive or another sync service, that external service may still sync them outside JARVIS.
 
-## Limitations
-OCR does not understand unlabeled icons. WhatsApp does not automatically resolve a nickname to a phone contact. The Windows executable and real hardware behavior require testing on a Windows PC; source-level tests do not establish a production-ready binary.
+## Setup (Windows)
+
+1. Install Python 3.11 x64.
+2. Extract the complete source package.
+3. Configure local API credentials in .env (never commit .env).
+4. Install a Hindi and/or English Vosk model locally and set VOSK_MODEL_PATH_HI / VOSK_MODEL_PATH_EN.
+5. Install Tesseract OCR separately if image or scanned-PDF OCR is required.
+6. Run build_windows.bat to build dist/JARVIS-PRO.exe.
+
+For frozen EXE builds, user settings are stored under %APPDATA%\JARVIS-PRO; API keys and voice models are excluded from the source archive.
+
+## Validation status
+
+The latest source package passed Python compile checks and 19 unit tests in the build environment. A native Windows EXE build, microphone, speakers, screen capture, WhatsApp workflow, and PC-specific behavior still require end-to-end testing on a Windows PC.
+
+## Important limitations
+
+- Vosk model files must be installed locally before offline microphone transcription works.
+- A cloned voice requires an authorized voice sample and a separate explicit upload consent.
+- General cloud AI and optional cloned-voice synthesis require internet access and provider credentials.
+- WhatsApp sending should always be reviewed and confirmed by the user.
