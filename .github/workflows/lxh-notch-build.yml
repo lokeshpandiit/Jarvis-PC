@@ -1,0 +1,31 @@
+name: LxH Notch Windows Build
+
+on:
+  push:
+    branches: [feature/lxh-notch]
+    paths:
+      - 'LxH-Notch/**'
+      - '.github/workflows/lxh-notch-build.yml'
+  pull_request:
+    paths:
+      - 'LxH-Notch/**'
+      - '.github/workflows/lxh-notch-build.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Expand source archive
+        shell: pwsh
+        run: Expand-Archive -Path 'LxH-Notch/LxH_Notch_Source.zip' -DestinationPath '$env:RUNNER_TEMP/lxh-source' -Force
+      - name: Restore and build WPF project
+        shell: pwsh
+        run: |
+          $project = Join-Path $env:RUNNER_TEMP 'lxh-source/LxH-Notch/src/LxH.Notch/LxH.Notch.csproj'
+          dotnet restore $project
+          dotnet build $project -c Release --no-restore
