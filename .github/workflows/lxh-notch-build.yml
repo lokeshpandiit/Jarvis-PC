@@ -20,12 +20,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - name: Expand source archive
-        shell: pwsh
-        run: Expand-Archive -Path 'LxH-Notch/LxH_Notch_Source.zip' -DestinationPath '$env:RUNNER_TEMP/lxh-source' -Force
-      - name: Restore and build WPF project
-        shell: pwsh
-        run: |
-          $project = Join-Path $env:RUNNER_TEMP 'lxh-source/LxH-Notch/src/LxH.Notch/LxH.Notch.csproj'
-          dotnet restore $project
-          dotnet build $project -c Release --no-restore
+      - name: Restore
+        run: dotnet restore LxH-Notch/src/LxH.Notch/LxH.Notch.csproj
+      - name: Build
+        run: dotnet build LxH-Notch/src/LxH.Notch/LxH.Notch.csproj -c Release --no-restore

@@ -1,22 +1,30 @@
 # LxH Notch — Windows 11
 
-Original C# / WPF desktop productivity hub with compact hover-to-expand notch, OLED-dark UI, and customizable theme-aware Living Eyes.
+LxH Notch is an original C# / WPF desktop productivity hub. It uses a compact top-centred pill with hover-to-expand interaction, an OLED-dark interface, rounded cards, and customizable theme-aware Living Eyes (two slim vertical glowing eyes inside the notch).
 
-## Included source
+## Build
 
-- Download the complete source archive: [LxH_Notch_Source.zip](./LxH_Notch_Source.zip)
-- Open `LxH-Notch/LxH.Notch.sln` after extracting the archive.
-- Build with .NET 8 SDK on Windows 11: `dotnet build src/LxH.Notch/LxH.Notch.csproj -c Release`.
+Requirements: Windows 11 and the .NET 8 SDK with WPF support.
 
-## Implemented in this source snapshot
+\`\`\`powershell
+dotnet restore .\LxH-Notch\src\LxH.Notch\LxH.Notch.csproj
+dotnet build .\LxH-Notch\src\LxH.Notch\LxH.Notch.csproj -c Release
+dotnet run --project .\LxH-Notch\src\LxH.Notch\LxH.Notch.csproj
+\`\`\`
 
-- Notch shell, hover expansion, live clock
-- Customizable Living Eyes: theme color, shape, size, spacing, glow, blink speed and pointer tracking option
-- Local JSON settings, opt-in text/image clipboard history, File Shelf drag/drop, Focus timer, local Notes
-- Basic CPU, RAM, battery and network status
+## Included in this repository snapshot
 
-## Still in development
+- Borderless, topmost compact notch with hover expansion, click-to-toggle and live clock.
+- Living Eyes: theme-matched colour, adjustable size/spacing/shape/glow/blink interval, on/off switch, and blink animation.
+- Home, Files, Clipboard, Focus, Notes and Settings views.
+- Local Notes and File Shelf (Explorer drop-in and drag-out).
+- Focus countdown timer.
+- Opt-in local text clipboard capture; no clipboard content is uploaded.
 
-Media session controls and album art, calendar sync/reminders, weather provider, detailed screen-time tracking, installer, system tray, startup integration, phone transfer, and additional converters. Those are not marked as complete and do not display fabricated live data.
+## Planned integrations
 
-This project is stored on a dedicated branch so the existing JARVIS PRO main branch remains unchanged. It is an original LxH implementation; it does not include Vayli proprietary code or branding.
+Media session controls and album art, Calendar sync/reminders, Weather, detailed app-by-app screen-time, complete CPU/RAM/Battery/Network monitoring, system tray, startup integration, QR phone transfer, file converters, installer, accessibility and multi-monitor polish are still in development. They are not represented as implemented and no fake live data is shown.
+
+## Privacy and design
+
+Settings and notes are stored under the current Windows user's Local Application Data. Clipboard capture is off by default. This is an original LxH implementation: it does not contain proprietary Vayli source code, branding or artwork.
